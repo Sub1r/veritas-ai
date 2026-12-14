@@ -1,5 +1,7 @@
 # VeritasAI — Explainable Fake News Text Classifier & URL Auditor
 
+**Live Demo:** [Launch VeritasAI](https://veritas-news-audit.streamlit.app/)
+
 An end-to-end NLP web application built with **Python**, **scikit-learn**, and **Streamlit** that audits news articles and live URLs for linguistic misinformation patterns, backed by word-level explainability and multi-model benchmarking.
 
 ![VeritasAI Analyzer Preview](assets/preview-analyzer.png)
