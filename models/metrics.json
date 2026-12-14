@@ -1,0 +1,127 @@
+{
+  "dataset_source": "kaggle_csv",
+  "best_model_name": "PassiveAggressiveClassifier (Calibrated)",
+  "selection_metric": "f1_score",
+  "algorithm": "TF-IDF + PassiveAggressiveClassifier (Calibrated)",
+  "leakage_prevention": true,
+  "total_samples": 44889,
+  "train_samples": 35911,
+  "test_samples": 8978,
+  "vocabulary_size": 15000,
+  "ngram_range": [
+    1,
+    2
+  ],
+  "cv_folds": 5,
+  "accuracy": 0.9942,
+  "precision": 0.9919,
+  "recall": 0.996,
+  "f1_score": 0.9939,
+  "roc_auc": 0.9998,
+  "cv_accuracy_mean": 0.9924,
+  "cv_accuracy_std": 0.0004,
+  "cv_f1_mean": 0.9924,
+  "confusion_matrix": {
+    "labels": [
+      "FAKE",
+      "REAL"
+    ],
+    "matrix": [
+      [
+        4660,
+        35
+      ],
+      [
+        17,
+        4266
+      ]
+    ]
+  },
+  "models": {
+    "LogisticRegression": {
+      "model_name": "LogisticRegression",
+      "accuracy": 0.9885,
+      "precision": 0.9827,
+      "recall": 0.9935,
+      "f1_score": 0.988,
+      "roc_auc": 0.9994,
+      "cv_accuracy_mean": 0.9823,
+      "cv_accuracy_std": 0.0012,
+      "cv_f1_mean": 0.9823,
+      "confusion_matrix": {
+        "labels": [
+          "FAKE",
+          "REAL"
+        ],
+        "matrix": [
+          [
+            4620,
+            75
+          ],
+          [
+            28,
+            4255
+          ]
+        ]
+      },
+      "is_best": false
+    },
+    "PassiveAggressiveClassifier (Calibrated)": {
+      "model_name": "PassiveAggressiveClassifier (Calibrated)",
+      "accuracy": 0.9942,
+      "precision": 0.9919,
+      "recall": 0.996,
+      "f1_score": 0.9939,
+      "roc_auc": 0.9998,
+      "cv_accuracy_mean": 0.9924,
+      "cv_accuracy_std": 0.0004,
+      "cv_f1_mean": 0.9924,
+      "confusion_matrix": {
+        "labels": [
+          "FAKE",
+          "REAL"
+        ],
+        "matrix": [
+          [
+            4660,
+            35
+          ],
+          [
+            17,
+            4266
+          ]
+        ]
+      },
+      "is_best": true
+    },
+    "MultinomialNB": {
+      "model_name": "MultinomialNB",
+      "accuracy": 0.9538,
+      "precision": 0.9525,
+      "recall": 0.9505,
+      "f1_score": 0.9515,
+      "roc_auc": 0.9886,
+      "cv_accuracy_mean": 0.9503,
+      "cv_accuracy_std": 0.0031,
+      "cv_f1_mean": 0.9503,
+      "confusion_matrix": {
+        "labels": [
+          "FAKE",
+          "REAL"
+        ],
+        "matrix": [
+          [
+            4492,
+            203
+          ],
+          [
+            212,
+            4071
+          ]
+        ]
+      },
+      "is_best": false
+    }
+  },
+  "trained_at": "2026-12-14T10:35:59.556700+00:00"
+}
