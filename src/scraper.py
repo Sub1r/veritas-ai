@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import html as html_lib
+import json
 import re
 from dataclasses import dataclass
-from typing import List
+from typing import Any, List, Tuple
 from urllib.parse import urlparse
 
 import requests
@@ -62,13 +64,18 @@ _BOILERPLATE_PHRASES = (
     "earn us a commission",
     "learn more",
     "subscribe",
+    "subscribe to",
     "newsletter",
     "sign up",
     "get more",
     "cookie policy",
     "privacy policy",
+    "community guidelines",
+    "be respectful",
     "all rights reserved",
 )
+
+_JSONLD_FALLBACK_WORD_THRESHOLD = 80
 
 
 class ArticleScrapeError(Exception):
@@ -145,8 +152,63 @@ def _extract_paragraphs(root: BeautifulSoup) -> List[str]:
     return paragraphs
 
 
+def _find_jsonld_fields(node: Any) -> Tuple[str, str]:
+    """Recursively search JSON-LD objects/arrays for ``articleBody`` and ``headline``."""
+    if isinstance(node, list):
+        for item in node:
+            hl, body = _find_jsonld_fields(item)
+            if body:
+                return hl, body
+        return "", ""
+
+    if isinstance(node, dict):
+        raw_body = node.get("articleBody")
+        if isinstance(raw_body, str) and raw_body.strip():
+            raw_headline = node.get("headline") or node.get("name") or ""
+            headline = _clean_whitespace(html_lib.unescape(str(raw_headline))) if raw_headline else ""
+            return headline, html_lib.unescape(raw_body)
+
+        for key in ("@graph", "mainEntity", "itemListElement"):
+            if key in node:
+                hl, body = _find_jsonld_fields(node[key])
+                if body:
+                    return hl, body
+
+    return "", ""
+
+
+def _extract_jsonld_article(soup: BeautifulSoup) -> Tuple[str, List[str]]:
+    """Extract headline and cleaned paragraphs from ``<script type="application/ld+json">``."""
+    for script in soup.find_all("script", attrs={"type": re.compile(r"application/ld\+json", re.I)}):
+        raw_json = script.string or script.get_text()
+        if not raw_json or not raw_json.strip():
+            continue
+        try:
+            payload = json.loads(raw_json)
+        except (json.JSONDecodeError, TypeError, ValueError):
+            continue
+
+        jsonld_headline, raw_body = _find_jsonld_fields(payload)
+        if not raw_body:
+            continue
+
+        paragraphs: List[str] = []
+        for chunk in re.split(r"\r?\n+", raw_body):
+            cleaned_chunk = _clean_whitespace(chunk)
+            if _is_article_paragraph(cleaned_chunk):
+                paragraphs.append(cleaned_chunk)
+        if paragraphs:
+            return jsonld_headline, paragraphs
+
+    return "", []
+
+
 def extract_article_from_html(html_content: str, url: str = "") -> ScrapedArticle:
     """Extract headline and main paragraph text from raw HTML content.
+
+    Uses semantic ``<article>`` / ``<main>`` / ``<p>`` extraction first, falling
+    back to ``<script type="application/ld+json">`` (``articleBody``) when HTML
+    paragraphs yield fewer than 80 words.
 
     Raises:
         ArticleScrapeError: If the page is empty, unreadable, or paywalled.
@@ -157,6 +219,7 @@ def extract_article_from_html(html_content: str, url: str = "") -> ScrapedArticl
     soup = BeautifulSoup(html_content, "html.parser")
     raw_page_text = _clean_whitespace(soup.get_text(" ", strip=True)).lower()
     title = _extract_title(soup)
+    jsonld_title, jsonld_paragraphs = _extract_jsonld_article(soup)
 
     for tag in soup.find_all(_NOISE_TAGS):
         tag.decompose()
@@ -168,6 +231,13 @@ def extract_article_from_html(html_content: str, url: str = "") -> ScrapedArticl
     # Fallback to document-wide <p> tags if container yielded nothing
     if not paragraphs and container is not soup:
         paragraphs = _extract_paragraphs(soup)
+
+    html_word_count = len(" ".join(paragraphs).split())
+    jsonld_word_count = len(" ".join(jsonld_paragraphs).split())
+    if html_word_count < _JSONLD_FALLBACK_WORD_THRESHOLD and jsonld_word_count > html_word_count:
+        paragraphs = jsonld_paragraphs
+        if not title and jsonld_title:
+            title = jsonld_title
 
     body = "\n\n".join(paragraphs).strip()
     has_paywall_marker = any(marker in raw_page_text for marker in _PAYWALL_MARKERS)

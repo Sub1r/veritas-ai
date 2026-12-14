@@ -1,12 +1,18 @@
-"""Configuration paths, model hyperparameters, and application constants."""
+"""Configuration paths, model hyperparameters, multi-LLM keys, and constants."""
 
+import os
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
+
+from dotenv import load_dotenv
 
 # Directory structure
 BASE_DIR: Path = Path(__file__).resolve().parent.parent
 DATA_DIR: Path = BASE_DIR / "data"
 MODELS_DIR: Path = BASE_DIR / "models"
+
+# Load local environment variables from .env if present
+load_dotenv(BASE_DIR / ".env")
 
 # Dataset paths (Kaggle Fake and Real News dataset)
 TRUE_CSV_PATH: Path = DATA_DIR / "True.csv"
@@ -56,9 +62,103 @@ MULTINOMIAL_NB_PARAMS: Dict[str, object] = {
     "alpha": 0.5,
 }
 
-# Explainability & scraping defaults
+# Explainability, scraping, & Live Web RAG defaults
 DEFAULT_TOP_K: int = 6
 SCRAPER_TIMEOUT_SECONDS: int = 10
+MAX_SEARCH_RESULTS: int = 6
+
+GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+GEMINI_FALLBACK_MODEL: str = os.getenv("GEMINI_FALLBACK_MODEL", "gemini-3.8-flash")
+DEFAULT_LLM_PROVIDER: str = "Google Gemini"
+
+LLM_PROVIDERS: Dict[str, Dict[str, str]] = {
+    "Google Gemini": {
+        "env_var": "GEMINI_API_KEY",
+        "model": GEMINI_MODEL,
+        "endpoint": "google-genai",
+        "placeholder": "AIza...",
+    },
+    "OpenAI": {
+        "env_var": "OPENAI_API_KEY",
+        "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
+        "endpoint": "https://api.openai.com/v1/chat/completions",
+        "placeholder": "sk-...",
+    },
+    "Anthropic Claude": {
+        "env_var": "ANTHROPIC_API_KEY",
+        "model": os.getenv("ANTHROPIC_MODEL", "claude-3-5-haiku-latest"),
+        "endpoint": "https://api.anthropic.com/v1/messages",
+        "placeholder": "sk-ant-...",
+    },
+    "Groq (Fast Llama 3.3)": {
+        "env_var": "GROQ_API_KEY",
+        "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+        "endpoint": "https://api.groq.com/openai/v1/chat/completions",
+        "placeholder": "gsk_...",
+    },
+}
+
+
+def get_llm_api_key(
+    provider: str = DEFAULT_LLM_PROVIDER,
+    session_key: Optional[str] = None,
+) -> Optional[str]:
+    """Resolve API key for the chosen LLM provider in priority order.
+
+    Order:
+    1. Explicitly passed ``session_key`` (or matching Streamlit session state key).
+    2. ``st.secrets.get(env_var)`` (safely guarded).
+    3. ``os.getenv(env_var)``.
+    """
+    provider_meta = LLM_PROVIDERS.get(provider)
+    if provider_meta is None:
+        return None
+    env_var = provider_meta["env_var"]
+
+    if session_key and session_key.strip():
+        return session_key.strip()
+
+    try:
+        import streamlit as st
+
+        try:
+            per_provider = st.session_state.get("user_api_keys")
+            if isinstance(per_provider, dict):
+                sess_provider_val = per_provider.get(provider)
+                if isinstance(sess_provider_val, str) and sess_provider_val.strip():
+                    return sess_provider_val.strip()
+
+            if st.session_state.get("selected_llm_provider") == provider:
+                active_val = st.session_state.get("user_llm_api_key")
+                if isinstance(active_val, str) and active_val.strip():
+                    return active_val.strip()
+
+            if provider == "Google Gemini":
+                legacy_val = st.session_state.get("user_gemini_api_key")
+                if isinstance(legacy_val, str) and legacy_val.strip():
+                    return legacy_val.strip()
+        except Exception:
+            pass
+
+        try:
+            secret_val = st.secrets.get(env_var)
+            if isinstance(secret_val, str) and secret_val.strip():
+                return secret_val.strip()
+        except Exception:
+            pass
+    except Exception:
+        pass
+
+    env_val = os.getenv(env_var)
+    if env_val and env_val.strip():
+        return env_val.strip()
+    return None
+
+
+def get_gemini_api_key(session_key: Optional[str] = None) -> Optional[str]:
+    """Backward-compatible helper resolving ``GEMINI_API_KEY``."""
+    return get_llm_api_key(provider="Google Gemini", session_key=session_key)
+
 
 # Sample articles for interactive UI demonstration
 SAMPLE_REAL_NEWS: str = (
@@ -75,13 +175,14 @@ SAMPLE_REAL_NEWS: str = (
 )
 
 SAMPLE_FAKE_NEWS: str = (
-    "SHOCKING LEAK: Secret Global Cabal Caught Putting Microchips Inside Everyday "
-    "Tap Water To Control Voters!!\n\n"
+    "URGENT WARNING: IRS Announces Mandatory $750 Digital Wallet Tax On Every "
+    "Venmo And CashApp Transfer Starting Monday!!\n\n"
     "BREAKING EXCLUSIVE! You won't believe what mainstream media is hiding from "
-    "patriots tonight!! An anonymous insider just exposed a massive secret plot "
-    "where billionaire elites are allegedly dumping undetectable nano-trackers "
-    "into municipal water supplies before the upcoming election. Doctors are "
-    "furious and say this miracle herbal detox is the ONLY cure they don't want "
-    "you to know about! Share this immediately before tech censors delete the "
-    "truth forever!!!"
+    "Americans tonight!! According to leaked internal memos circulating online, "
+    "federal officials secretly approved an immediate $750 per-transaction "
+    "digital wallet fee on all Venmo, CashApp, and Zelle users starting next "
+    "Monday unless citizens opt out through a private portal before midnight. "
+    "Economists are furious and insiders warn this massive secret tax grab is "
+    "the ONLY phase before physical cash is banned forever! Share this "
+    "immediately before tech censors delete the truth!"
 )

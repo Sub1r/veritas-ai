@@ -6,6 +6,7 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+.env
 
 # Data & trained model artifacts
 data/*.csv
@@ -17,5 +18,3 @@ models/*.json
 Thumbs.db
 .vscode/
 .idea/
-
-data/*.csv

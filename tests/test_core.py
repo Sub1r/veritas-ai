@@ -274,6 +274,58 @@ class TestScraperMocked:
         assert "newsletter" not in article.body.lower()
         assert "By Staff Reporter" not in article.body
 
+    def test_jsonld_articlebody_fallback_and_community_boilerplate_removal(self) -> None:
+        jsonld_payload = {
+            "@context": "https://schema.org",
+            "@graph": [
+                {
+                    "@type": "NewsArticle",
+                    "headline": "Central Railway Corridor Expands Electric Freight Fleet",
+                    "articleBody": (
+                        "Transport ministry officials inaugurated twelve electric freight locomotives "
+                        "along the western industrial corridor on Thursday morning, citing lower "
+                        "diesel emissions and faster container turnaround times across regional hubs.\n\n"
+                        "Please follow our community guidelines and be respectful when posting comments below.\n\n"
+                        "Subscribe to our print edition for full coverage. All rights reserved.\n\n"
+                        "Independent logistics analysts reported that rail freight capacity increased by "
+                        "eighteen percent during the initial six-month pilot program between coastal ports "
+                        "and inland manufacturing depots, helping stabilize regional shipping schedules."
+                    ),
+                }
+            ],
+        }
+        import json as _json
+
+        html_doc = f"""
+        <html>
+          <head>
+            <script type="application/ld+json">{_json.dumps(jsonld_payload)}</script>
+          </head>
+          <body>
+            <article>
+              <p>Loading full interactive article view, please wait a moment.</p>
+            </article>
+          </body>
+        </html>
+        """
+        mock_resp = Mock()
+        mock_resp.status_code = 200
+        mock_resp.headers = {"Content-Type": "text/html; charset=utf-8"}
+        mock_resp.text = html_doc
+        mock_resp.url = "https://timesofindia.example.com/business/rail-corridor"
+
+        with patch("src.scraper.requests.get", return_value=mock_resp):
+            article = scrape_article("https://timesofindia.example.com/business/rail-corridor")
+
+        assert article.title == "Central Railway Corridor Expands Electric Freight Fleet"
+        assert article.paragraph_count == 2
+        assert "Transport ministry officials inaugurated twelve electric freight locomotives" in article.body
+        assert "Independent logistics analysts reported" in article.body
+        assert "community guidelines" not in article.body.lower()
+        assert "be respectful" not in article.body.lower()
+        assert "subscribe to" not in article.body.lower()
+        assert "all rights reserved" not in article.body.lower()
+
     def test_timeout_raises_clear_error(self) -> None:
         with patch("src.scraper.requests.get", side_effect=requests.exceptions.Timeout()):
             with pytest.raises(ArticleScrapeError, match="timed out"):
